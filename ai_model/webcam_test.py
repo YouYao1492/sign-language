@@ -107,40 +107,56 @@ while True:
             int(landmarks[15].y * h)
         )
 
-        # 白色手臂線條
+                # 手臂顏色設定
+        ARM_COLOR = (255, 255, 255)
+        ARM_THICKNESS = 10
+        SHOULDER_THICKNESS = 8
+        JOINT_RADIUS = 15
+
+        # ===== 右手 =====
         cv2.line(
             frame,
             right_shoulder,
             right_elbow,
-            (255, 255, 255),
-            5
+            ARM_COLOR,
+            ARM_THICKNESS
         )
 
         cv2.line(
             frame,
             right_elbow,
             right_wrist,
-            (255, 255, 255),
-            5
+            ARM_COLOR,
+            ARM_THICKNESS
         )
 
+        # ===== 左手 =====
         cv2.line(
             frame,
             left_shoulder,
             left_elbow,
-            (255, 255, 255),
-            5
+            ARM_COLOR,
+            ARM_THICKNESS
         )
 
         cv2.line(
             frame,
             left_elbow,
             left_wrist,
-            (255, 255, 255),
-            5
+            ARM_COLOR,
+            ARM_THICKNESS
         )
 
-        # 紅色關節點
+        # ===== 左右肩連線 =====
+        cv2.line(
+            frame,
+            left_shoulder,
+            right_shoulder,
+            ARM_COLOR,
+            SHOULDER_THICKNESS
+        )
+
+        # ===== 關節點 =====
         joints = [
             right_shoulder,
             right_elbow,
@@ -154,10 +170,11 @@ while True:
             cv2.circle(
                 frame,
                 joint,
-                10,
+                JOINT_RADIUS,
                 (0, 0, 255),
                 -1
             )
+
 
     # =====================================
     # Hands
