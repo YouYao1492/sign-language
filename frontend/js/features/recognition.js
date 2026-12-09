@@ -1,4 +1,8 @@
 import {
+    updateAvatarEmotion
+}
+from "./avatar.js";
+import {
   createRecognitionFormData,
   recognizeSign,
 } from "../api/recognizeApi.js";
@@ -9,34 +13,105 @@ import { getActiveSession } from "./sessions.js";
 
 let isRecognitionInProgress = false;
 
-async function verifyActiveSession() {
-  const session = getActiveSession();
-  if (!session?.session_id) {
-    throw new Error("請先開始服務或選擇進行中的 Session，再進行辨識。");
-  }
+const DEMO_MODE = true;
 
-  const sessionResponse = await getSession(session.session_id);
-  const validSession = sessionResponse.data;
-  if (getActiveSession()?.session_id !== session.session_id) {
-    throw new Error("目前 Session 已變更，請重新開始辨識。");
-  }
-  if (validSession?.session_id !== session.session_id) {
-    throw new Error("無法確認目前 Session，請重新選擇服務。");
-  }
-  if (validSession.status !== "active") {
-    throw new Error("目前 Session 已結束，請開始或選擇進行中的服務。");
-  }
-  return validSession;
+async function verifyActiveSession() {
+
+     if (DEMO_MODE) {
+        return {
+            session_id: "demo",
+            scenario_id: "medical",
+            language: "zh-TW",
+            status: "active"
+        };
+    }
+
+    const session = getActiveSession();
+
+    if (!session?.session_id) {
+
+        throw new Error(
+            "請先開始服務或選擇進行中的 Session，再進行辨識。"
+        );
+
+    }
+
+    const sessionResponse =
+        await getSession(
+            session.session_id
+        );
+
+    const validSession =
+        sessionResponse.data;
+
+    if (
+          !DEMO_MODE &&
+          session.session_id !== expectedSessionId
+      ) {
+
+          throw new Error(
+              "目前 Session 已變更，請重新開始辨識。"
+          );
+
+      }
+
+    if (
+        validSession?.session_id !==
+        session.session_id
+    ) {
+
+        throw new Error(
+            "無法確認目前 Session，請重新選擇服務。"
+        );
+
+    }
+
+    if (
+        validSession.status !== "active"
+    ) {
+
+        throw new Error(
+            "目前 Session 已結束，請開始或選擇進行中的服務。"
+        );
+
+    }
+
+    return validSession;
 }
 
-function setRecognitionLoading(isLoading, message) {
-  const button = document.getElementById("recognize_btn");
-  if (button) {
-    button.disabled = isLoading;
-    button.innerText = isLoading ? "辨識中..." : "錄影 3 秒並辨識";
-    button.setAttribute("aria-busy", String(isLoading));
-  }
-  if (message) document.getElementById("result_text").innerText = message;
+function setRecognitionLoading(
+    isLoading,
+    message
+) {
+
+    const button =
+        document.getElementById(
+            "recognize_btn"
+        );
+
+    if (button) {
+
+        button.disabled = isLoading;
+
+        button.innerText =
+            isLoading
+                ? "辨識中..."
+                : "錄影 3 秒並辨識";
+
+        button.setAttribute(
+            "aria-busy",
+            String(isLoading)
+        );
+
+    }
+
+    if (message) {
+
+        document.getElementById(
+            "result_text"
+        ).innerText = message;
+
+    }
 }
 
 async function runRecognition(operation) {
@@ -55,18 +130,90 @@ async function runRecognition(operation) {
 async function submitVideo(video, expectedSessionId) {
   const resultText = document.getElementById("result_text");
 
-  try {
-    const session = await verifyActiveSession();
-    if (session.session_id !== expectedSessionId) {
-      throw new Error("目前 Session 已變更，請重新開始辨識。");
+    try {
+        const session = await verifyActiveSession();
+        console.log(
+            "SESSION",
+            session
+        );
+    if (
+        !DEMO_MODE &&
+        getActiveSession()?.session_id !== expectedSessionId
+    ) {
+
+        throw new Error(
+            "目前 Session 已變更，請重新開始辨識。"
+        );
+
+}
+   const formData =
+    createRecognitionFormData(
+        video,
+        session
+    );
+
+    setRecognitionLoading(
+        true,
+        "正在送出影片並辨識手語..."
+    );
+
+    const responseData =
+        await recognizeSign(formData);
+
+    const emotionData =
+        responseData?.data?.emotion;
+    console.log(
+        "EMOTION DATA",
+        emotionData
+    );
+
+    if (emotionData) {
+
+        document.getElementById(
+            "emotion_name_1"
+        ).textContent =
+            emotionData.emotion1;
+
+        document.getElementById(
+            "emotion_score_1"
+        ).textContent =
+            `${Math.round(emotionData.score1)}%`;
+
+        document.getElementById(
+            "emotion_bar_1"
+        ).style.width =
+            `${Math.min(
+                Math.round(emotionData.score1),
+                100
+            )}%`;
+
+        document.getElementById(
+            "emotion_name_2"
+        ).textContent =
+            emotionData.emotion2;
+
+        document.getElementById(
+            "emotion_score_2"
+        ).textContent =
+            `${Math.round(emotionData.score2)}%`;
+
+        document.getElementById(
+            "emotion_bar_2"
+        ).style.width =
+            `${Math.min(
+                Math.round(emotionData.score2),
+                100
+        )}%`;
+
+        updateAvatarEmotion(
+            emotionData.emotion1
+        );
     }
 
-    const formData = createRecognitionFormData(video, session);
+    const responseText =
+        responseData?.data?.text;
+    
 
-    setRecognitionLoading(true, "正在送出影片並辨識手語...");
-    const responseData = await recognizeSign(formData);
-
-    const responseText = responseData?.data?.text;
     if (typeof responseText !== "string" || !responseText.trim()) {
       throw new Error("辨識未回傳文字結果，請重試。");
     }
@@ -102,9 +249,15 @@ export async function recognizeFromCamera() {
   return runRecognition(async () => {
     try {
       await verifyActiveSession();
-      if (getActiveSession()?.session_id !== sessionId) {
-        throw new Error("目前 Session 已變更，請重新開始辨識。");
+      if (
+        !DEMO_MODE &&
+        getActiveSession()?.session_id !== sessionId
+      ) {
+        throw new Error(
+          "目前 Session 已變更，請重新開始辨識。"
+        );
       }
+
       setRecognitionLoading(true, "正在錄影，請保持手勢...");
       const video = await captureCameraVideo();
       if (getActiveSession()?.session_id !== sessionId) {
