@@ -8,9 +8,28 @@ let activeRecorder = null;
 export async function startCamera() {
   if (cameraStream?.active) return cameraStream;
 
+  if (!window.isSecureContext) {
+    const error = new Error(
+      "攝影機只能在安全連線或 localhost 上使用。",
+    );
+    resultText.innerText = error.message;
+    console.error(error);
+    throw error;
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    const error = new Error(
+      "目前瀏覽器不支援攝影機存取，請改用 Chrome 或 Edge。",
+    );
+    resultText.innerText = error.message;
+    console.error(error);
+    throw error;
+  }
+
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: true,
+      audio: false,
     });
     videoElement.srcObject = cameraStream;
 
@@ -24,7 +43,15 @@ export async function startCamera() {
   } catch (error) {
     cameraStream = null;
     console.error("無法開啟攝影機：", error);
-    resultText.innerText = "無法存取攝影機，請檢查存取權限。";
+    if (error?.name === "NotAllowedError") {
+      resultText.innerText =
+        "攝影機權限遭拒絕（NotAllowedError）：請允許瀏覽器存取；若網址在 VS Code 預覽內，請改用 Chrome 外部開啟。";
+    } else if (error?.name === "NotFoundError") {
+      resultText.innerText = "找不到可用的攝影機裝置。";
+    } else {
+      resultText.innerText =
+        "無法存取攝影機，請確認裝置未被其他程式占用。";
+    }
     updateCameraControls(false);
     throw error;
   }
@@ -117,7 +144,4 @@ export function initCamera() {
     });
   });
   stopButton?.addEventListener("click", stopCamera);
-  startCamera().catch((error) => {
-    console.error("攝影機初始化失敗:", error);
-  });
 }
