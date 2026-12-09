@@ -221,6 +221,66 @@
             >Live 2D</span
           >
         </div>
+        <!-- 使用者即時情緒分析 -->
+        <div
+          id="emotion_panel"
+          class="bg-slate-900/60 rounded-xl border border-slate-700/50 p-3 shrink-0"
+        >
+          <div class="text-xs text-emerald-400 font-semibold mb-3">
+            😊 使用者即時情緒
+          </div>
+
+          <!-- 第一高情緒 -->
+          <div class="flex items-center gap-3 mb-2">
+            <span
+              id="emotion_name_1"
+              class="w-20 shrink-0 text-xs font-semibold text-white"
+            >
+              😊 開心
+            </span>
+
+            <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                id="emotion_bar_1"
+                class="h-full bg-blue-500 rounded-full transition-all duration-500"
+                style="width: 77%"
+              ></div>
+            </div>
+
+            <span
+              id="emotion_score_1"
+              class="w-10 shrink-0 text-right text-xs text-slate-300"
+            >
+              77%
+            </span>
+          </div>
+
+          <!-- 第二高情緒 -->
+          <div class="flex items-center gap-3">
+            <span
+              id="emotion_name_2"
+              class="w-20 shrink-0 text-xs font-semibold text-white"
+            >
+              😲 驚訝
+            </span>
+
+            <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                id="emotion_bar_2"
+                class="h-full bg-blue-500 rounded-full transition-all duration-500"
+                style="width: 23%"
+              ></div>
+            </div>
+
+            <span
+              id="emotion_score_2"
+              class="w-10 shrink-0 text-right text-xs text-slate-300"
+            >
+              23%
+            </span>
+          </div>
+        </div>
+
 
         <!-- 2D 虛擬人物 SVG 畫布 -->
         <div
@@ -290,20 +350,51 @@
               d="M60 92 C60 55, 140 55, 140 92 C140 68, 60 68, 60 92 Z"
               fill="#1F2937"
             />
+            <line
+              id="left_brow"
+              x1="80"
+              y1="82"
+              x2="92"
+              y2="82"
+              stroke="#111827"
+              stroke-width="2"
+            />
 
+            <line
+              id="right_brow"
+              x1="108"
+              y1="82"
+              x2="120"
+              y2="82"
+              stroke="#111827"
+              stroke-width="2"
+            />
             <!-- 眼睛 -->
-            <circle cx="87" cy="92" r="4" fill="#111827" />
-            <circle cx="113" cy="92" r="4" fill="#111827" />
+            <circle
+              id="left_eye"
+              cx="87"
+              cy="92"
+              r="4"
+              fill="#111827"
+            />
+
+            <circle
+              id="right_eye"
+              cx="113"
+              cy="92"
+              r="4"
+              fill="#111827"
+            />
             <circle cx="88" cy="90" r="1.5" fill="white" />
             <circle cx="114" cy="90" r="1.5" fill="white" />
 
             <!-- 微笑嘴巴 -->
-            <path
-              d="M92 112 Q100 120 108 112"
-              stroke="#D97706"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              fill="none"
+           <path
+            id="avatar_mouth"
+            d="M92 112 Q100 120 108 112"
+            stroke="#D97706"
+            stroke-width="2.5"
+            fill="none"
             />
 
             <!-- 耳朵 -->
