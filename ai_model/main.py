@@ -125,6 +125,29 @@ def analyze_emotion_frame_route(
     }
 
 
+@app.post("/api/emotion/calibration/start")
+def start_personal_emotion_calibration_route(
+    session_id: str | None = Form(default=None),
+):
+    if not session_id:
+        return _response(
+            400,
+            "INVALID_REQUEST",
+            "session_id is required",
+        )
+
+    try:
+        result = emotion_frame_analyzer.start_personal_calibration(session_id)
+    except ValueError as error:
+        return _response(409, "BASELINE_NOT_READY", str(error))
+
+    return {
+        "success": True,
+        "data": result,
+        "error": None,
+    }
+
+
 @app.on_event("shutdown")
 def close_emotion_frame_analyzer():
     emotion_frame_analyzer.close()
