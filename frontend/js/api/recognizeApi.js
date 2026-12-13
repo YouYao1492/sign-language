@@ -38,6 +38,6 @@ export function recognizeSign(formData) {
   return apiRequest("/api/recognize", {
     method: "POST",
     body: formData,
-    auth: true,
+    
   });
 }

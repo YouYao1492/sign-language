@@ -6,14 +6,44 @@ import {
   createRecognitionFormData,
   recognizeSign,
 } from "../api/recognizeApi.js";
+import {
+  analyzeEmotionFrame as requestEmotionFrame,
+  startPersonalEmotionCalibration,
+} from "../api/emotionApi.js";
 import { getSession } from "../api/sessionApi.js";
-import { captureCameraVideo } from "./camera.js";
+import {
+  captureCameraVideo,
+  captureFrame,
+  getCameraStream,
+} from "./camera.js";
 import { appendChatMessage } from "./chat.js";
 import { getActiveSession } from "./sessions.js";
 
 let isRecognitionInProgress = false;
+let isEmotionFrameInProgress = false;
+let emotionFrameInterval = null;
 
 const DEMO_MODE = true;
+
+const EMOTION_LABELS = Object.freeze({
+  HAPPY: "開心",
+  SAD: "難過",
+  SURPRISE: "驚訝",
+  TENSE: "緊繃",
+  CALM: "平靜",
+  CONFUSED: "疑惑",
+  UNCERTAIN: "不確定",
+});
+
+function formatRecognizedText(text, emotionData) {
+  const label = EMOTION_LABELS[emotionData?.emotion1];
+
+  if (!label) {
+    return text;
+  }
+
+  return `${text}（${label}）`;
+}
 
 async function verifyActiveSession() {
 
@@ -127,6 +157,139 @@ async function runRecognition(operation) {
   }
 }
 
+function updateEmotionPanel(emotionData) {
+  document.getElementById("emotion_name_1").textContent =
+    emotionData.emotion1;
+  document.getElementById("emotion_score_1").textContent =
+    `${Math.round(emotionData.score1)}%`;
+  document.getElementById("emotion_bar_1").style.width =
+    `${Math.min(Math.round(emotionData.score1), 100)}%`;
+  document.getElementById("emotion_name_2").textContent =
+    emotionData.emotion2;
+  document.getElementById("emotion_score_2").textContent =
+    `${Math.round(emotionData.score2)}%`;
+  document.getElementById("emotion_bar_2").style.width =
+    `${Math.min(Math.round(emotionData.score2), 100)}%`;
+  updateAvatarEmotion(emotionData.emotion1);
+}
+
+function updateEmotionCalibrationStatus(data) {
+  const statusElement = document.getElementById("emotion_calibration_status");
+  if (!statusElement) return;
+
+  const calibrationButton = document.getElementById(
+    "calibrate_emotion_btn",
+  );
+  if (calibrationButton) {
+    calibrationButton.disabled =
+      !data.baseline_ready || data.mode === "PERSONAL_CALIBRATION";
+    calibrationButton.textContent =
+      data.mode === "PERSONALIZED"
+        ? "🎯 重新進行個人化校正"
+        : "🎯 提高辨識準確度";
+  }
+
+  if (data.calibration_status === "invalid") {
+    statusElement.textContent =
+      data.calibration_error || "校正順序不符，請重新校正。";
+    return;
+  }
+
+  if (data.calibration_status === "collecting_baseline") {
+    statusElement.textContent =
+      `背景建立 AUTO_BASELINE：有效影格 ` +
+      `(${data.samples}/${data.required_samples})`;
+    return;
+  }
+
+  if (data.calibration_status === "auto_baseline_provisional") {
+    statusElement.textContent =
+      "情緒辨識已啟動；可選擇個人化校正以提高辨識準確度。";
+    return;
+  }
+
+  if (data.calibration_status === "collecting") {
+    statusElement.textContent =
+      `個人化校正 ${data.stage_index}/${data.stage_count}：` +
+      `${data.stage_prompt} (${data.samples}/${data.required_samples})`;
+    return;
+  }
+
+  if (data.calibration_status === "complete" && data.profile_order_validated) {
+    statusElement.textContent =
+      "個人化校正完成，已切換為 PERSONALIZED（SMILE > NEUTRAL > MOUTH_DOWN 驗證通過）";
+    return;
+  }
+
+  if (data.calibration_status === "complete") {
+    statusElement.textContent = "校正完成，但未確認表情方向順序";
+    return;
+  }
+
+  if (data.calibration_status === "auto_baseline") {
+    statusElement.textContent = "AUTO_BASELINE 已建立，情緒辨識已啟動。";
+  }
+}
+
+async function beginPersonalEmotionCalibration() {
+  const calibrationButton = document.getElementById(
+    "calibrate_emotion_btn",
+  );
+  const statusElement = document.getElementById("emotion_calibration_status");
+  const sessionId =
+    getActiveSession()?.session_id || (DEMO_MODE ? "demo" : null);
+
+  if (!sessionId || !calibrationButton) return;
+
+  calibrationButton.disabled = true;
+  try {
+    const response = await startPersonalEmotionCalibration(sessionId);
+    if (response?.data) updateEmotionCalibrationStatus(response.data);
+  } catch (error) {
+    if (statusElement) {
+      statusElement.textContent =
+        error.message || "無法開始個人化校正，請稍後再試。";
+    }
+    calibrationButton.disabled = false;
+    console.error("個人化校正啟動失敗:", error);
+  }
+}
+
+async function analyzeEmotionFrame(frame, sessionId) {
+  const response = await requestEmotionFrame(frame, sessionId);
+  const currentSessionId =
+    getActiveSession()?.session_id || (DEMO_MODE ? "demo" : null);
+
+  if (currentSessionId !== sessionId || !response?.data) return;
+
+  updateEmotionCalibrationStatus(response.data);
+  if (response.data.ready) updateEmotionPanel(response.data);
+}
+
+async function analyzeEmotionSafely() {
+  if (isEmotionFrameInProgress) return;
+
+  const sessionId =
+    getActiveSession()?.session_id || (DEMO_MODE ? "demo" : null);
+  if (!getCameraStream()?.active || !sessionId) return;
+
+  isEmotionFrameInProgress = true;
+  try {
+    const frame = captureFrame();
+    await analyzeEmotionFrame(frame, sessionId);
+  } catch (error) {
+    console.error("即時情緒辨識失敗:", error);
+  } finally {
+    isEmotionFrameInProgress = false;
+  }
+}
+
+function startEmotionFrameAnalysis() {
+  if (emotionFrameInterval !== null) return;
+
+  emotionFrameInterval = setInterval(analyzeEmotionSafely, 500);
+}
+
 async function submitVideo(video, expectedSessionId) {
   const resultText = document.getElementById("result_text");
 
@@ -168,46 +331,7 @@ async function submitVideo(video, expectedSessionId) {
     );
 
     if (emotionData) {
-
-        document.getElementById(
-            "emotion_name_1"
-        ).textContent =
-            emotionData.emotion1;
-
-        document.getElementById(
-            "emotion_score_1"
-        ).textContent =
-            `${Math.round(emotionData.score1)}%`;
-
-        document.getElementById(
-            "emotion_bar_1"
-        ).style.width =
-            `${Math.min(
-                Math.round(emotionData.score1),
-                100
-            )}%`;
-
-        document.getElementById(
-            "emotion_name_2"
-        ).textContent =
-            emotionData.emotion2;
-
-        document.getElementById(
-            "emotion_score_2"
-        ).textContent =
-            `${Math.round(emotionData.score2)}%`;
-
-        document.getElementById(
-            "emotion_bar_2"
-        ).style.width =
-            `${Math.min(
-                Math.round(emotionData.score2),
-                100
-        )}%`;
-
-        updateAvatarEmotion(
-            emotionData.emotion1
-        );
+      updateEmotionPanel(emotionData);
     }
 
     const responseText =
@@ -217,7 +341,10 @@ async function submitVideo(video, expectedSessionId) {
     if (typeof responseText !== "string" || !responseText.trim()) {
       throw new Error("辨識未回傳文字結果，請重試。");
     }
-    const recognizedText = responseText.trim();
+    const recognizedText = formatRecognizedText(
+      responseText.trim(),
+      emotionData,
+    );
 
     if (getActiveSession()?.session_id !== expectedSessionId) {
       return recognizedText;
@@ -275,9 +402,13 @@ export async function recognizeFromCamera() {
 
 export function initRecognition() {
   const button = document.getElementById("recognize_btn");
+  document
+    .getElementById("calibrate_emotion_btn")
+    ?.addEventListener("click", beginPersonalEmotionCalibration);
   button?.addEventListener("click", () => {
     recognizeFromCamera().catch((error) => {
       console.error("手語辨識失敗:", error);
     });
   });
+  startEmotionFrameAnalysis();
 }

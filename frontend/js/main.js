@@ -13,6 +13,7 @@ import {
   startCamera,
   stopCamera,
 } from "./features/camera.js";
+
 import {
   handleKeyPress,
   sendQuickText,
@@ -32,6 +33,8 @@ import {
   selectSession,
 } from "./features/sessions.js";
 import { initVoice } from "./features/voice.js";
+
+
 
 function initApp() {
   Object.assign(window, {
@@ -71,3 +74,4 @@ function initApp() {
 }
 
 initApp();
+

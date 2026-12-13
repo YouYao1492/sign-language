@@ -69,6 +69,28 @@ export function getCameraStream() {
   return cameraStream;
 }
 
+export function captureFrame() {
+  if (
+    !cameraStream?.active ||
+    !videoElement.videoWidth ||
+    !videoElement.videoHeight
+  ) {
+    throw new Error("攝影機尚未準備好，無法擷取畫面。");
+  }
+
+  const canvas = document.createElement("canvas");
+  const maxWidth = 640;
+  const scale = Math.min(1, maxWidth / videoElement.videoWidth);
+  canvas.width = Math.round(videoElement.videoWidth * scale);
+  canvas.height = Math.round(videoElement.videoHeight * scale);
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("無法建立畫布內容，無法擷取畫面。");
+
+  ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
 export async function captureCameraVideo(durationMs = 3000) {
   const stream = cameraStream;
   if (!stream?.active) throw new Error("攝影機尚未啟動，請先開啟攝影機。");

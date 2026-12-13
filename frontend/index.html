@@ -184,6 +184,79 @@
           </div>
         </div>
 
+        <!-- 使用者即時情緒分析 -->
+        <div
+          id="emotion_panel"
+          class="bg-slate-900/60 rounded-xl border border-slate-700/50 p-3 shrink-0"
+        >
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-3">
+            <span class="text-xs text-emerald-400 font-semibold">
+              😊 使用者即時情緒
+            </span>
+            <span
+              id="emotion_calibration_status"
+              class="min-w-0 flex-1 text-xs text-slate-400"
+              aria-live="polite"
+            >
+              等待建立自動情緒基準
+            </span>
+            <button
+              id="calibrate_emotion_btn"
+              type="button"
+              disabled
+              class="shrink-0 bg-emerald-600 hover:bg-emerald-500 px-3 py-2 rounded-lg text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              提高辨識準確度
+            </button>
+          </div>
+
+          <!-- 第一高情緒 -->
+          <div class="flex items-center gap-3 mb-2">
+            <span
+              id="emotion_name_1"
+              class="w-20 shrink-0 text-xs font-semibold text-white"
+            >
+              😊 開心
+            </span>
+            <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                id="emotion_bar_1"
+                class="h-full bg-blue-500 rounded-full transition-all duration-500"
+                style="width: 77%"
+              ></div>
+            </div>
+            <span
+              id="emotion_score_1"
+              class="w-10 shrink-0 text-right text-xs text-slate-300"
+            >
+              77%
+            </span>
+          </div>
+
+          <!-- 第二高情緒 -->
+          <div class="flex items-center gap-3">
+            <span
+              id="emotion_name_2"
+              class="w-20 shrink-0 text-xs font-semibold text-white"
+            >
+              😲 驚訝
+            </span>
+            <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+              <div
+                id="emotion_bar_2"
+                class="h-full bg-blue-500 rounded-full transition-all duration-500"
+                style="width: 23%"
+              ></div>
+            </div>
+            <span
+              id="emotion_score_2"
+              class="w-10 shrink-0 text-right text-xs text-slate-300"
+            >
+              23%
+            </span>
+          </div>
+        </div>
+
         <!-- 藍色標註區域：AI 手語辨識結果與錄影按鈕 -->
         <div
           class="p-4 bg-slate-800/95 border-t border-slate-700 flex items-center justify-between gap-4 z-20 shrink-0"
@@ -221,67 +294,6 @@
             >Live 2D</span
           >
         </div>
-        <!-- 使用者即時情緒分析 -->
-        <div
-          id="emotion_panel"
-          class="bg-slate-900/60 rounded-xl border border-slate-700/50 p-3 shrink-0"
-        >
-          <div class="text-xs text-emerald-400 font-semibold mb-3">
-            😊 使用者即時情緒
-          </div>
-
-          <!-- 第一高情緒 -->
-          <div class="flex items-center gap-3 mb-2">
-            <span
-              id="emotion_name_1"
-              class="w-20 shrink-0 text-xs font-semibold text-white"
-            >
-              😊 開心
-            </span>
-
-            <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                id="emotion_bar_1"
-                class="h-full bg-blue-500 rounded-full transition-all duration-500"
-                style="width: 77%"
-              ></div>
-            </div>
-
-            <span
-              id="emotion_score_1"
-              class="w-10 shrink-0 text-right text-xs text-slate-300"
-            >
-              77%
-            </span>
-          </div>
-
-          <!-- 第二高情緒 -->
-          <div class="flex items-center gap-3">
-            <span
-              id="emotion_name_2"
-              class="w-20 shrink-0 text-xs font-semibold text-white"
-            >
-              😲 驚訝
-            </span>
-
-            <div class="flex-1 h-2.5 bg-slate-700 rounded-full overflow-hidden">
-              <div
-                id="emotion_bar_2"
-                class="h-full bg-blue-500 rounded-full transition-all duration-500"
-                style="width: 23%"
-              ></div>
-            </div>
-
-            <span
-              id="emotion_score_2"
-              class="w-10 shrink-0 text-right text-xs text-slate-300"
-            >
-              23%
-            </span>
-          </div>
-        </div>
-
-
         <!-- 2D 虛擬人物 SVG 畫布 -->
         <div
           class="flex-1 flex items-center justify-center relative overflow-hidden bg-slate-900/60 rounded-xl border border-slate-700/50 p-2 min-h-0"

@@ -70,6 +70,13 @@ export function updateAvatarEmotion(
 
             break;
 
+        case "SAD":
+            mouth.setAttribute(
+                "d",
+                "M88 120 Q100 105 112 120"
+            );
+            break;
+
         case "SURPRISE":
 
             mouth.setAttribute(
@@ -89,12 +96,31 @@ export function updateAvatarEmotion(
 
             break;
 
-        case "ANXIETY":
+        case "TENSE":
 
            mouth.setAttribute(
                 "d",
                 "M82 122 Q100 95 118 122"
             );
+            break;
+
+        case "CONFUSED":
+
+            mouth.setAttribute(
+                "d",
+                "M90 115 Q100 119 110 113"
+            );
+
+            if (leftBrow) {
+                leftBrow.setAttribute("y1", "75");
+                leftBrow.setAttribute("y2", "75");
+            }
+
+            if (rightBrow) {
+                rightBrow.setAttribute("y1", "82");
+                rightBrow.setAttribute("y2", "82");
+            }
+
             break;
 
         default:
