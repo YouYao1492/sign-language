@@ -1,50 +1,50 @@
 export function simulateAvatarSign(text) {
-  const leftArm = document.getElementById("left_arm");
-  const rightArm = document.getElementById("right_arm");
-  const avatarStatus = document.getElementById("avatar_status");
+    const leftArm = document.getElementById("left_arm");
+    const rightArm = document.getElementById("right_arm");
+    const avatarStatus = document.getElementById("avatar_status");
 
-  leftArm.classList.add("signing-left");
-  rightArm.classList.add("signing-right");
+    leftArm.classList.add("signing-left");
+    rightArm.classList.add("signing-right");
 
-  avatarStatus.innerText = `🤟 比手語中：${text}`;
-  avatarStatus.className =
-    "text-xs text-center text-emerald-300 font-bold bg-emerald-950/80 py-1.5 rounded-lg border border-emerald-500/50 animate-pulse";
-
-  setTimeout(() => {
-    leftArm.classList.remove("signing-left");
-    rightArm.classList.remove("signing-right");
-    avatarStatus.innerText = "準備翻譯中...";
+    avatarStatus.innerText = `🤟 比手語中：${text}`;
     avatarStatus.className =
-      "text-xs text-center text-slate-300 font-medium bg-slate-900/80 py-1.5 rounded-lg border border-slate-700/60";
-  }, 3500);
+        "text-xs text-center text-emerald-300 font-bold bg-emerald-950/80 py-1.5 rounded-lg border border-emerald-500/50 animate-pulse";
+
+    setTimeout(() => {
+        leftArm.classList.remove("signing-left");
+        rightArm.classList.remove("signing-right");
+        avatarStatus.innerText = "準備翻譯中...";
+        avatarStatus.className =
+            "text-xs text-center text-slate-300 font-medium bg-slate-900/80 py-1.5 rounded-lg border border-slate-700/60";
+    }, 3500);
 }
 export function updateAvatarEmotion(
     emotion
 ) {
     const mouth =
-    document.getElementById(
-        "avatar_mouth"
-    );
+        document.getElementById(
+            "avatar_mouth"
+        );
 
     const leftEye =
         document.getElementById(
             "left_eye"
-    );
+        );
 
     const rightEye =
         document.getElementById(
             "right_eye"
-    );
+        );
 
     const leftBrow =
         document.getElementById(
             "left_brow"
-    );
+        );
 
     const rightBrow =
         document.getElementById(
             "right_brow"
-    );
+        );
 
     if (
         !mouth ||
@@ -98,7 +98,7 @@ export function updateAvatarEmotion(
 
         case "TENSE":
 
-           mouth.setAttribute(
+            mouth.setAttribute(
                 "d",
                 "M82 122 Q100 95 118 122"
             );

@@ -1,7 +1,7 @@
 import {
-    updateAvatarEmotion
+  updateAvatarEmotion
 }
-from "./avatar.js";
+  from "./avatar.js";
 import {
   createRecognitionFormData,
   recognizeSign,
@@ -23,20 +23,20 @@ let isRecognitionInProgress = false;
 let isEmotionFrameInProgress = false;
 let emotionFrameInterval = null;
 
-const DEMO_MODE = true;
-
 const EMOTION_LABELS = Object.freeze({
   HAPPY: "開心",
   SAD: "難過",
   SURPRISE: "驚訝",
-  TENSE: "緊繃",
+  TENSE: "緊張",
   CALM: "平靜",
   CONFUSED: "疑惑",
   UNCERTAIN: "不確定",
 });
 
-function formatRecognizedText(text, emotionData) {
-  const label = EMOTION_LABELS[emotionData?.emotion1];
+function formatRecognizedText(text, emotionData, grammarData) {
+  const grammarLabel = grammarData?.label;
+  const emotionLabel = EMOTION_LABELS[emotionData?.emotion1];
+  const label = grammarLabel || emotionLabel;
 
   if (!label) {
     return text;
@@ -45,103 +45,91 @@ function formatRecognizedText(text, emotionData) {
   return `${text}（${label}）`;
 }
 
-async function verifyActiveSession() {
+async function verifyActiveSession(expectedSessionId) {
+  const session = getActiveSession();
 
-     if (DEMO_MODE) {
-        return {
-            session_id: "demo",
-            scenario_id: "medical",
-            language: "zh-TW",
-            status: "active"
-        };
-    }
+  if (!session?.session_id) {
 
-    const session = getActiveSession();
+    throw new Error(
+      "請先開始服務或選擇進行中的 Session，再進行辨識。"
+    );
 
-    if (!session?.session_id) {
+  }
 
-        throw new Error(
-            "請先開始服務或選擇進行中的 Session，再進行辨識。"
-        );
+  const sessionResponse =
+    await getSession(
+      session.session_id
+    );
 
-    }
+  const validSession =
+    sessionResponse.data;
 
-    const sessionResponse =
-        await getSession(
-            session.session_id
-        );
+  if (
+    expectedSessionId &&
+    getActiveSession()?.session_id !== expectedSessionId
+  ) {
+    throw new Error(
+      "目前 Session 已變更，請重新開始辨識。"
+    );
+  }
 
-    const validSession =
-        sessionResponse.data;
+  if (
+    validSession?.session_id !==
+    session.session_id
+  ) {
 
-    if (
-          !DEMO_MODE &&
-          session.session_id !== expectedSessionId
-      ) {
+    throw new Error(
+      "無法確認目前 Session，請重新選擇服務。"
+    );
 
-          throw new Error(
-              "目前 Session 已變更，請重新開始辨識。"
-          );
+  }
 
-      }
+  if (
+    validSession.status !== "active"
+  ) {
 
-    if (
-        validSession?.session_id !==
-        session.session_id
-    ) {
+    throw new Error(
+      "目前 Session 已結束，請開始或選擇進行中的服務。"
+    );
 
-        throw new Error(
-            "無法確認目前 Session，請重新選擇服務。"
-        );
+  }
 
-    }
-
-    if (
-        validSession.status !== "active"
-    ) {
-
-        throw new Error(
-            "目前 Session 已結束，請開始或選擇進行中的服務。"
-        );
-
-    }
-
-    return validSession;
+  return validSession;
 }
 
 function setRecognitionLoading(
-    isLoading,
-    message
+  isLoading,
+  message
 ) {
 
-    const button =
-        document.getElementById(
-            "recognize_btn"
-        );
+  const button =
+    document.getElementById(
+      "recognize_btn"
+    );
 
-    if (button) {
+  if (button) {
 
-        button.disabled = isLoading;
+    button.disabled = isLoading;
 
-        button.innerText =
-            isLoading
-                ? "辨識中..."
-                : "錄影 3 秒並辨識";
+    button.innerText =
+      isLoading
+        ? "辨識中..."
+        : "錄影 3 秒並辨識";
 
-        button.setAttribute(
-            "aria-busy",
-            String(isLoading)
-        );
+    button.setAttribute(
+      "aria-busy",
+      String(isLoading)
+    );
 
-    }
+  }
 
-    if (message) {
+  if (message) {
 
-        document.getElementById(
-            "result_text"
-        ).innerText = message;
+    document.getElementById(
+      "result_text"
+    ).innerText = message;
 
-    }
+  }
 }
 
 async function runRecognition(operation) {
@@ -237,7 +225,7 @@ async function beginPersonalEmotionCalibration() {
   );
   const statusElement = document.getElementById("emotion_calibration_status");
   const sessionId =
-    getActiveSession()?.session_id || (DEMO_MODE ? "demo" : null);
+    getActiveSession()?.session_id;
 
   if (!sessionId || !calibrationButton) return;
 
@@ -258,7 +246,7 @@ async function beginPersonalEmotionCalibration() {
 async function analyzeEmotionFrame(frame, sessionId) {
   const response = await requestEmotionFrame(frame, sessionId);
   const currentSessionId =
-    getActiveSession()?.session_id || (DEMO_MODE ? "demo" : null);
+    getActiveSession()?.session_id;
 
   if (currentSessionId !== sessionId || !response?.data) return;
 
@@ -270,7 +258,7 @@ async function analyzeEmotionSafely() {
   if (isEmotionFrameInProgress) return;
 
   const sessionId =
-    getActiveSession()?.session_id || (DEMO_MODE ? "demo" : null);
+    getActiveSession()?.session_id;
   if (!getCameraStream()?.active || !sessionId) return;
 
   isEmotionFrameInProgress = true;
@@ -293,41 +281,42 @@ function startEmotionFrameAnalysis() {
 async function submitVideo(video, expectedSessionId) {
   const resultText = document.getElementById("result_text");
 
-    try {
-        const session = await verifyActiveSession();
-        console.log(
-            "SESSION",
-            session
-        );
+  try {
+    const session = await verifyActiveSession(expectedSessionId);
+    console.log(
+      "SESSION",
+      session
+    );
     if (
-        !DEMO_MODE &&
-        getActiveSession()?.session_id !== expectedSessionId
+      getActiveSession()?.session_id !== expectedSessionId
     ) {
 
-        throw new Error(
-            "目前 Session 已變更，請重新開始辨識。"
-        );
+      throw new Error(
+        "目前 Session 已變更，請重新開始辨識。"
+      );
 
-}
-   const formData =
-    createRecognitionFormData(
+    }
+    const formData =
+      createRecognitionFormData(
         video,
         session
-    );
+      );
 
     setRecognitionLoading(
-        true,
-        "正在送出影片並辨識手語..."
+      true,
+      "正在送出影片並辨識手語..."
     );
 
     const responseData =
-        await recognizeSign(formData);
+      await recognizeSign(formData);
 
     const emotionData =
-        responseData?.data?.emotion;
+      responseData?.data?.emotion;
+    const grammarData =
+      responseData?.data?.grammar;
     console.log(
-        "EMOTION DATA",
-        emotionData
+      "EMOTION DATA",
+      emotionData
     );
 
     if (emotionData) {
@@ -335,8 +324,8 @@ async function submitVideo(video, expectedSessionId) {
     }
 
     const responseText =
-        responseData?.data?.text;
-    
+      responseData?.data?.text;
+
 
     if (typeof responseText !== "string" || !responseText.trim()) {
       throw new Error("辨識未回傳文字結果，請重試。");
@@ -344,6 +333,7 @@ async function submitVideo(video, expectedSessionId) {
     const recognizedText = formatRecognizedText(
       responseText.trim(),
       emotionData,
+      grammarData,
     );
 
     if (getActiveSession()?.session_id !== expectedSessionId) {
@@ -375,9 +365,8 @@ export async function recognizeFromCamera() {
 
   return runRecognition(async () => {
     try {
-      await verifyActiveSession();
+      await verifyActiveSession(sessionId);
       if (
-        !DEMO_MODE &&
         getActiveSession()?.session_id !== sessionId
       ) {
         throw new Error(

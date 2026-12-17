@@ -1,6 +1,5 @@
 """Mock AI recognition API. Replace the mock recognizer with a trained model when available."""
 import cv2
-import json
 import mediapipe as mp
 import os
 import tempfile
@@ -23,6 +22,63 @@ from fastapi.responses import JSONResponse, RedirectResponse
 logger = logging.getLogger(__name__)
 
 MOCK_TEXT = os.getenv("MOCK_RECOGNITION_TEXT", "我要辦信用卡")
+
+
+def analyze_grammar(text: str) -> dict:
+    """Analyze the sign-language result into a lightweight grammar annotation."""
+    normalized = (text or "").strip()
+    if not normalized:
+        return {
+            "type": "STATEMENT",
+            "emotion": None,
+            "label": None,
+            "start_ms": 0,
+            "end_ms": 0,
+        }
+
+    if normalized.endswith(("?", "？")) or normalized.endswith(("嗎", "呢", "吧", "呀")):
+        return {
+            "type": "QUESTION",
+            "emotion": "CONFUSED",
+            "label": "疑惑",
+            "start_ms": 800,
+            "end_ms": 2600,
+        }
+
+    if "沒有" in normalized or "不是" in normalized or "別" in normalized:
+        return {
+            "type": "NEGATION",
+            "emotion": "CONFUSED",
+            "label": "否定",
+            "start_ms": 500,
+            "end_ms": 2200,
+        }
+
+    if normalized.startswith(("如果", "若是", "假如")) or "如果" in normalized:
+        return {
+            "type": "CONDITION",
+            "emotion": None,
+            "label": "條件",
+            "start_ms": 500,
+            "end_ms": 2200,
+        }
+
+    if normalized.endswith("!") or normalized.endswith("！"):
+        return {
+            "type": "EMPHASIS",
+            "emotion": None,
+            "label": "強調",
+            "start_ms": 500,
+            "end_ms": 2200,
+        }
+
+    return {
+        "type": "STATEMENT",
+        "emotion": None,
+        "label": None,
+        "start_ms": 0,
+        "end_ms": 0,
+    }
 
 app = FastAPI(title="Sign Language AI", version="0.1.0")
 
@@ -70,31 +126,23 @@ async def health_check() -> dict:
 
 
 @app.get("/api/emotion")
-async def get_emotion():
+async def get_emotion(session_id: str | None = None):
+    if not session_id:
+        return _response(400, "INVALID_REQUEST", "session_id is required")
 
-    try:
+    data = emotion_frame_analyzer.latest_emotion(session_id)
+    if data is None:
+        return _response(
+            409,
+            "EMOTION_NOT_READY",
+            "No recent emotion result is available for this session",
+        )
 
-        with open(
-          
-            "emotion/emotion.json",
-            "r",
-            encoding="utf-8"
-        ) as f:
-            data = json.load(f)
-
-        return {
-            "success": True,
-            "data": data,
-            "error": None
-        }
-
-    except Exception as e:
-
-        return {
-            "success": False,
-            "data": None,
-            "error": str(e)
-        }
+    return {
+        "success": True,
+        "data": data,
+        "error": None,
+    }
 
 
 @app.post("/api/emotion/frame")
@@ -184,9 +232,9 @@ async def recognize_sign_video(
     try:
         result = extract_hand_info(video_path)
         text = predict(result)
-        emotion = detect_video_emotion(
-            video_path
-        )
+        emotion = emotion_frame_analyzer.latest_emotion(session_id)
+        if emotion is None:
+            emotion = detect_video_emotion(video_path)
     finally:
         try:
             os.remove(video_path)
@@ -198,6 +246,7 @@ async def recognize_sign_video(
         "data": {
             "text": text,
             "emotion": emotion,
+            "grammar": analyze_grammar(text),
             "total_frames": result["total_frames"],
             "hand_frames": result["hand_frames"],
             "landmarks_count": result["landmarks_count"]

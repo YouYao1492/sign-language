@@ -1,14 +1,16 @@
+import { apiRequest } from "../api/apiClient.js";
+import { getActiveSession } from "./sessions.js";
+
 export async function updateEmotionPanel() {
-
     try {
+        const sessionId = getActiveSession()?.session_id;
+        if (!sessionId) {
+            throw new Error("請先開始或選擇進行中的 Session。");
+        }
 
-        const response =
-            await fetch(
-                "http://127.0.0.1:8000/api/emotion"
-            );
-
-        const result =
-            await response.json();
+        const result = await apiRequest(
+            `/api/emotion?session_id=${encodeURIComponent(sessionId)}`,
+        );
 
         console.log(
             "Emotion API:",

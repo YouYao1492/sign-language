@@ -6,6 +6,23 @@ let recognition = null;
 let isListening = false;
 let listeningSessionId = null;
 
+export function speakText(text) {
+  if (
+    typeof text !== "string" ||
+    !text.trim() ||
+    !("speechSynthesis" in window)
+  ) {
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text.trim());
+  utterance.lang = "zh-TW";
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  window.speechSynthesis.speak(utterance);
+}
+
 function stopListeningUI() {
   isListening = false;
   const talkBtn = document.getElementById("talk_btn");

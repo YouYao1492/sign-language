@@ -1,5 +1,6 @@
 import math
 import sys
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -262,7 +263,7 @@ class EmotionCalibrationTests(unittest.TestCase):
         self.assertTrue(results[-1]["ready"])
         self.assertEqual(state["baseline"]["mouth"], 0.02)
 
-    def test_emotions_use_exponential_smoothing_without_history_average(self):
+    def test_emotion_response_uses_the_last_frame_scores(self):
         analyzer = self._analyzer()
         samples = [
             _features(0.10)
@@ -277,11 +278,11 @@ class EmotionCalibrationTests(unittest.TestCase):
             "CONFUSED": 0.0,
         }
         second_scores = {
-            "CALM": 0.0,
-            "HAPPY": 100.0,
+            "CALM": 20.87,
+            "HAPPY": 0.0,
             "SURPRISE": 0.0,
             "SAD": 0.0,
-            "TENSE": 0.0,
+            "TENSE": 128.86,
             "CONFUSED": 0.0,
         }
 
@@ -291,7 +292,7 @@ class EmotionCalibrationTests(unittest.TestCase):
                 "predict",
                 side_effect=[first_scores, second_scores],
             ):
-                self._analyze_with_features(
+                results = self._analyze_with_features(
                     analyzer,
                     "smoothing-session",
                     samples,
@@ -299,9 +300,11 @@ class EmotionCalibrationTests(unittest.TestCase):
         finally:
             analyzer.close()
 
-        smoothed = analyzer._sessions["smoothing-session"]["smoothed_emotions"]
-        self.assertAlmostEqual(smoothed["CALM"], 65.0)
-        self.assertAlmostEqual(smoothed["HAPPY"], 35.0)
+        self.assertEqual(results[-1]["emotion1"], "TENSE")
+        self.assertEqual(
+            analyzer.latest_emotion("smoothing-session")["emotion1"],
+            "TENSE",
+        )
 
     def test_auto_baseline_stays_fixed_after_initialization(self):
         analyzer = self._analyzer()
@@ -400,13 +403,19 @@ class EmotionCalibrationTests(unittest.TestCase):
         )
         self.assertEqual(initial_results[-1]["mode"], "AUTO")
         self.assertEqual(initial_results[-1]["baseline_mode"], "AUTO_BASELINE")
-        analyzer._sessions["personal-session"]["smoothed_emotions"] = {
-            "CALM": 100.0
+        analyzer._sessions["personal-session"]["latest_result"] = {
+            "emotion1": "CALM",
+            "score1": 100,
+            "emotion2": "CALM",
+            "score2": 0,
         }
+        analyzer._sessions["personal-session"]["latest_result_at"] = (
+            time.monotonic()
+        )
         progress = analyzer.start_personal_calibration("personal-session")
         self.assertEqual(progress["calibration_status"], "collecting")
         self.assertIsNone(
-            analyzer._sessions["personal-session"]["smoothed_emotions"]
+            analyzer._sessions["personal-session"]["latest_result"]
         )
 
         personal_samples = []

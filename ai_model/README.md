@@ -19,7 +19,7 @@ The API accepts `POST /api/recognize` as `multipart/form-data` with `video`,
 Mock result using the same response shape as the Backend:
 
 ```json
-{"success": true, "data": {"text": "我要辦信用卡"}, "error": null}
+{ "success": true, "data": { "text": "我要辦信用卡" }, "error": null }
 ```
 
 Set `MOCK_RECOGNITION_TEXT` to override the demo text. The Mock does not inspect

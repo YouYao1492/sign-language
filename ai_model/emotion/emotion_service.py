@@ -1,5 +1,6 @@
 import math
 import statistics
+import time
 from math import isfinite
 from threading import Lock
 
@@ -31,6 +32,7 @@ AUTO_BASELINE_SAMPLES = 8
 BASELINE_STABILITY_THRESHOLD = 0.003
 _PERSONAL_CALIBRATION_SAMPLE_COUNT = 20
 _MAX_TRACKED_SESSIONS = 64
+_LATEST_EMOTION_MAX_AGE_SECONDS = 10
 _CALIBRATION_STAGES = (
     ("NEUTRAL", "保持自然表情"),
     ("SMILE", "露出微笑"),
@@ -323,7 +325,8 @@ class EmotionFrameAnalyzer:
                     "profiles": {},
                     "personal_calibration_status": "not_started",
                     "personal_calibration_error": None,
-                    "smoothed_emotions": None,
+                    "latest_result": None,
+                    "latest_result_at": None,
                 }
                 self._sessions[session_id] = state
 
@@ -417,7 +420,6 @@ class EmotionFrameAnalyzer:
                             state["profiles"].clear()
                             state["stage_index"] = 0
                             state["mode"] = "AUTO"
-                            state["smoothed_emotions"] = None
                             state["personal_calibration_status"] = "invalid"
                             state["personal_calibration_error"] = (
                                 "校正範圍不足或順序不符（需滿足 "
@@ -427,7 +429,6 @@ class EmotionFrameAnalyzer:
                             calibration_error = state["personal_calibration_error"]
                         else:
                             state["mode"] = "PERSONALIZED"
-                            state["smoothed_emotions"] = None
                             state["personal_calibration_status"] = "complete"
                             state["personal_calibration_error"] = None
                 else:
@@ -605,24 +606,7 @@ class EmotionFrameAnalyzer:
                 round(emotions["TENSE"], 2),
             )
 
-            ALPHA = 0.35
-
-            previous = state["smoothed_emotions"]
-
-            if previous is None:
-                smoothed_emotions = emotions.copy()
-            else:
-                smoothed_emotions = {
-                    name: (
-                        ALPHA * emotions[name]
-                        + (1 - ALPHA) * previous.get(name, 0.0)
-                    )
-                    for name in emotions
-                }
-
-            state["smoothed_emotions"] = smoothed_emotions
-
-            result = _rank_emotions(smoothed_emotions)
+            result = _rank_emotions(emotions)
             result["ready"] = True
             result["mode"] = state["mode"]
             result["baseline_mode"] = (
@@ -654,7 +638,33 @@ class EmotionFrameAnalyzer:
                     if state["baseline_stable"]
                     else "auto_baseline_provisional"
                 )
+            if result["ready"]:
+                state["latest_result"] = result.copy()
+                state["latest_result_at"] = time.monotonic()
+            else:
+                state["latest_result"] = None
+                state["latest_result_at"] = None
             return result
+
+    def latest_emotion(self, session_id):
+        with self._lock:
+            state = self._sessions.get(session_id)
+            if state is None:
+                return None
+
+            result = state["latest_result"]
+            result_at = state["latest_result_at"]
+            if (
+                result is None
+                or result_at is None
+                or time.monotonic() - result_at > _LATEST_EMOTION_MAX_AGE_SECONDS
+            ):
+                return None
+
+            return {
+                name: result[name]
+                for name in ("emotion1", "score1", "emotion2", "score2")
+            }
 
     def start_personal_calibration(self, session_id):
         with self._lock:
@@ -663,7 +673,8 @@ class EmotionFrameAnalyzer:
                 raise ValueError("自動基準尚未建立，暫時無法開始個人化校正。")
 
             state["mode"] = "PERSONAL_CALIBRATION"
-            state["smoothed_emotions"] = None
+            state["latest_result"] = None
+            state["latest_result_at"] = None
             state["stage_index"] = 0
             state["samples"].clear()
             state["profiles"].clear()
